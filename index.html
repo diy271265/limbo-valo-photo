@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mr.limbo＆Miss shelly的奇妙历险</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #111;
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .navbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 56px;
+      background: rgba(255, 255, 255, 0.75);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 2rem;
+      z-index: 1001;
+    }
+    /* 导航栏下方的渐变过渡层：从白毛玻璃到清晰地图 */
+    .navbar::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      height: 36px;
+      background: linear-gradient(to bottom, rgba(255, 255, 255, 0.75), transparent);
+      pointer-events: none;
+    }
+    .nav-title {
+      font-family: 'Times New Roman', 'Source Han Serif SC', 'Noto Serif CJK SC', 'Songti SC', serif;
+      font-weight: 300;
+      letter-spacing: 6px;
+      color: #2c2c2c;
+      text-align: center;
+      font-size: 1.1rem;
+    }
+    .nav-hint {
+      font-size: 10px;
+      display: block;
+      letter-spacing: 4px;
+      color: #888;
+      margin-top: 2px;
+      text-align: center;
+      font-family: 'Times New Roman', 'Source Han Serif SC', 'Noto Serif CJK SC', 'Songti SC', serif;
+      font-weight: 300;
+    }
+
+    #map {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #cddeed;
+    }
+
+    /* Leaflet 控件 */
+    .leaflet-container {
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .leaflet-control-attribution {
+      background: rgba(255,255,255,0.7) !important;
+      color: #666 !important;
+      font-size: 10px !important;
+    }
+    .leaflet-control-attribution a {
+      color: #444 !important;
+    }
+
+    /* 自定义图钉 */
+    .custom-pin {
+      background: none !important;
+      border: none !important;
+    }
+    .pin-marker {
+      position: relative;
+      width: 24px;
+      height: 36px;
+      cursor: pointer;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
+      transition: filter 0.2s;
+    }
+    .pin-marker:hover {
+      filter: drop-shadow(0 2px 8px rgba(0,0,0,0.8));
+    }
+    .pin-marker.active .pin-svg-body { fill: #e74c3c; }
+    .pin-marker:not(.active):hover .pin-svg-body { fill: #78909c; }
+
+    #toast {
+      position: fixed;
+      bottom: 2.5rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      background: rgba(20,20,20,0.92);
+      color: #ddd;
+      padding: 0.55rem 1.4rem;
+      border-radius: 4px;
+      font-size: 0.85rem;
+      letter-spacing: 0.06em;
+      border: 1px solid #333;
+      opacity: 0;
+      transition: opacity 0.3s, transform 0.3s;
+      pointer-events: none;
+      z-index: 9999;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div style="text-align:center; line-height:1.2;">
+      <span class="nav-title">Mr.limbo＆Miss shelly的奇妙历险</span>
+    </div>
+  </nav>
+
+  <div id="map"></div>
+
+  <div id="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // ========== 初始化地图 ==========
+    const map = L.map('map', {
+      center: [35, 105],
+      zoom: 4,
+      minZoom: 2,
+      maxZoom: 10,
+      zoomControl: false,
+      attributionControl: true,
+      worldCopyJump: true,
+      // 限制上下不能拖出南北极范围（纬度 ±85°），左右不能无限拖动
+      maxBounds: [[-85, -180], [85, 180]],
+      maxBoundsViscosity: 1.0,
+    });
+
+    // ========== 底图 ==========
+    // 标准 OpenStreetMap 瓦片：有地形/植被着色（森林绿、水域蓝等），
+    // 标注只显示当地语言，不会在下面叠英文翻译
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 10,
+    }).addTo(map);
+
+    // ========== Toast ==========
+    let _t;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(_t);
+      _t = setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    // ========== 自定义图钉图标 ==========
+    function createPinIcon(active) {
+      const cls = active ? 'pin-marker active' : 'pin-marker';
+      return L.divIcon({
+        className: 'custom-pin',
+        html: `<div class="${cls}">
+          <svg width="24" height="36" viewBox="0 0 24 36">
+            <ellipse cx="12" cy="33" rx="8" ry="3" fill="rgba(0,0,0,0.3)"/>
+            <path class="pin-svg-body" d="M12,0 C3,0 3,9 3,9 C3,9 3,21 12,21 C21,21 21,9 21,9 C21,9 21,0 12,0Z" fill="#607d8b"/>
+            <circle cx="12" cy="9" r="4.5" fill="rgba(255,255,255,0.9)"/>
+          </svg>
+        </div>`,
+        iconSize: [24, 36],
+        iconAnchor: [12, 36],
+        popupAnchor: [0, -36],
+      });
+    }
+
+    // ========== 城市数据 ==========
+    const cities = [
+      { name: '九寨沟', lat: 33.2631, lng: 103.8984, active: true,  url: 'jiuzhaigou.html', msg: null },
+      { name: '丽江',   lat: 26.8721, lng: 100.2298, active: true, url: 'lijiang.html',   msg: null },
+      { name: '三亚',   lat: 18.2528, lng: 109.5120, active: true, url: 'sanya.html',     msg: null },
+      { name: '烟台',   lat: 37.4645, lng: 121.4479, active: true, url: 'yantai.html',    msg: null },
+      { name: '南京',   lat: 32.0603, lng: 118.7969, active: true, url: 'nanjing.html',   msg: null },
+      { name: '扬州',   lat: 32.3942, lng: 119.4129, active: true, url: 'yangzhou.html',  msg: null },
+      { name: '苏州',   lat: 31.2990, lng: 120.5853, active: true, url: 'suzhou.html',    msg: null },
+    ];
+
+    // ========== 添加图钉 ==========
+    cities.forEach(c => {
+      const marker = L.marker([c.lat, c.lng], {
+        icon: createPinIcon(c.active),
+        riseOnHover: true,
+      }).addTo(map);
+
+      const tooltipText = c.url
+        ? `${c.name} — 点击查看作品集`
+        : `${c.name} — 即将上线`;
+
+      marker.bindTooltip(tooltipText, {
+        direction: 'top',
+        offset: [0, -28],
+        className: 'pin-tooltip',
+      });
+
+      marker.on('click', () => {
+        if (c.url) {
+          location.href = c.url;
+        } else {
+          showToast(c.msg);
+        }
+      });
+    });
+
+    // 工具提示样式
+    const tooltipStyle = document.createElement('style');
+    tooltipStyle.textContent = `
+      .pin-tooltip {
+        background: rgba(20,20,20,0.92);
+        border: 1px solid #333;
+        border-radius: 4px;
+        color: #ddd;
+        font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 12px;
+        padding: 4px 10px;
+        box-shadow: none;
+      }
+      .pin-tooltip::before {
+        border-top-color: #333 !important;
+      }
+    `;
+    document.head.appendChild(tooltipStyle);
+  </script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: #1e1e1e;
+  color: #d4d4d4;
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  min-height: 100vh;
+}
+
+/* 导航栏 */
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background-color: #141414;
+  border-bottom: 1px solid #2e2e2e;
+  padding: 0 2rem;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nav-back {
+  color: #777;
+  text-decoration: none;
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  transition: color 0.2s;
+  width: 90px;
+}
+.nav-back:hover { color: #ccc; }
+.nav-spacer { width: 90px; }
+
+.nav-title {
+  font-size: 1.1rem;
+  font-weight: 400;
+  letter-spacing: 0.15em;
+  color: #e0e0e0;
+}
+
+/* 画廊网格 */
+.gallery {
+  max-width: 1200px;
+  margin: 3rem auto;
+  padding: 0 2rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1.5rem;
+}
+
+/* 照片卡片 */
+.photo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+
+.photo-placeholder {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  background-color: #2a2a2a;
+  border: 1px solid #333;
+  transition: border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.photo-card:hover .photo-placeholder {
+  border-color: #555;
+  opacity: 0.85;
+}
+
+.photo-card img {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  display: block;
+  transition: opacity 0.2s ease;
+}
+
+.photo-card:hover img {
+  opacity: 0.85;
+}
+
+.photo-card img {
+  cursor: zoom-in;
+}
+
+/* Lightbox */
+.lightbox {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.92);
+  z-index: 999;
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-out;
+}
+
+.lightbox.active {
+  display: flex;
+}
+
+.lightbox img {
+  max-width: 95vw;
+  max-height: 95vh;
+  object-fit: contain;
+  cursor: zoom-out;
+}
+
+.photo-caption {
+  font-size: 0.8rem;
+  color: #888;
+  letter-spacing: 0.05em;
+}
